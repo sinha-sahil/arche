@@ -1450,6 +1450,13 @@ let app = services
     .fold(arche::axum::Router::new(), |app, svc| app.merge(svc.build_router().into_router()));
 ```
 
+- **`Guard`** — who may call a route. Its check returns a `Verdict`: `Allow`
+  (pass the request on), `Deny` (answer the `AppError`), `Respond` (answer this
+  exact response) or `Absent` (no credential of this kind). Combine guards with
+  `.or(…)` (try the next one only when this credential is absent) and `.and(…)`,
+  then attach one with `Routes::guarded`. A router that is not built from
+  `Routes` runs a guard as middleware with `guard.admit(req, next)`.
+
 `Routes` follows axum's own pattern: routes first, `.with_state(...)` last. That
 keeps `Service` object-safe, so the binary can hold every service as
 `Arc<dyn Service>`. Global layers (tracing, CORS, timeouts) stay with the

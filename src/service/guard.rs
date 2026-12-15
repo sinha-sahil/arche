@@ -11,6 +11,7 @@ use crate::error::AppError;
 pub enum Verdict {
     Allow(Request),
     Deny(AppError),
+    Respond(Response),
     Absent(Request),
 }
 
@@ -78,6 +79,10 @@ impl Guard {
         }
     }
 
+    pub async fn admit(&self, req: Request, next: Next) -> Response {
+        run_check(Arc::clone(&self.check), req, next).await
+    }
+
     pub(crate) fn into_parts(self) -> (String, Check) {
         (self.name, self.check)
     }
@@ -97,10 +102,11 @@ fn require(verdict: Verdict) -> Verdict {
     }
 }
 
-pub(crate) async fn admit(check: Check, req: Request, next: Next) -> Response {
+pub(crate) async fn run_check(check: Check, req: Request, next: Next) -> Response {
     match check(req).await {
         Verdict::Allow(req) => next.run(req).await,
         Verdict::Deny(error) => error.into_response(),
+        Verdict::Respond(response) => response,
         Verdict::Absent(_) => AppError::Unauthorized.into_response(),
     }
 }

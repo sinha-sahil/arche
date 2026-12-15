@@ -5,7 +5,7 @@ use axum::extract::Request;
 use axum::middleware::{Next, from_fn};
 use axum::routing::MethodRouter;
 
-use super::guard::{Check, Guard, admit};
+use super::guard::{Check, Guard, run_check};
 use super::transport::Transport;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -152,7 +152,7 @@ fn build_method(entry: Entry<()>, shared: &[Transport]) -> MethodRouter {
         });
     match entry.check {
         Some(check) => method.route_layer(from_fn(move |req: Request, next: Next| {
-            admit(Arc::clone(&check), req, next)
+            run_check(Arc::clone(&check), req, next)
         })),
         None => method,
     }

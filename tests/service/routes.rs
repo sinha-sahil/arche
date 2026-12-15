@@ -5,6 +5,7 @@ use axum::extract::State;
 use axum::http::header::{CACHE_CONTROL, X_CONTENT_TYPE_OPTIONS};
 use axum::http::{Request, StatusCode};
 use axum::middleware::{Next, from_fn};
+use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use tower::ServiceExt;
@@ -249,6 +250,60 @@ async fn should_deny_when_a_joined_branch_has_only_part_of_its_credentials() {
         )
         .await
         .0,
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+fn reauthorize() -> Guard {
+    Guard::new("reauthorize", |req: Request<Body>| async move {
+        if req.headers().contains_key("x-shopify-token") {
+            return Verdict::Respond((StatusCode::UNAUTHORIZED, "reauthorize").into_response());
+        }
+        Verdict::Absent(req)
+    })
+}
+
+fn plain(guard: Guard) -> Router {
+    Router::new()
+        .route("/shop/list", get(whoami))
+        .route_layer(from_fn(move |req: Request<Body>, next: Next| {
+            let guard = guard.clone();
+            async move { guard.admit(req, next).await }
+        }))
+}
+
+#[tokio::test]
+async fn should_answer_the_guards_own_response_when_it_responds() {
+    assert_eq!(
+        call(guarded(reauthorize()), &[("x-shopify-token", "stale")]).await,
+        (StatusCode::UNAUTHORIZED, "reauthorize".to_string())
+    );
+}
+
+#[tokio::test]
+async fn should_not_fall_back_when_the_first_guard_responds() {
+    assert_eq!(
+        call(
+            guarded(reauthorize().or(api_key())),
+            &[("x-shopify-token", "stale"), ("x-api-key", "key")]
+        )
+        .await,
+        (StatusCode::UNAUTHORIZED, "reauthorize".to_string())
+    );
+}
+
+#[tokio::test]
+async fn should_guard_a_plain_router_when_the_guard_runs_as_middleware() {
+    assert_eq!(
+        call(plain(api_key()), &[("x-api-key", "key")]).await,
+        (StatusCode::OK, "api_key".to_string())
+    );
+    assert_eq!(
+        call(plain(api_key()), &[("x-api-key", "wrong")]).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        call(plain(api_key()), &[]).await.0,
         StatusCode::UNAUTHORIZED
     );
 }
