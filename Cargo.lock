@@ -39,7 +39,7 @@ dependencies = [
 
 [[package]]
 name = "arche"
-version = "4.19.0"
+version = "5.0.0"
 dependencies = [
  "aes",
  "aws-config",
