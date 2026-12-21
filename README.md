@@ -1488,6 +1488,8 @@ role = "service" # or "core", "fakes", "app"
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `checks::find_extra_exports(ws, allowed)`         | Any `pub` item in a service crate's `lib.rs` not in `allowed`; macro calls and exported macros too |
 | `checks::find_crates_without_workspace_lints(ws)` | A crate missing `[lints] workspace = true`, which silently switches off the workspace's lint settings |
+| `checks::find_extra_units(ws, role, allowed)`     | A crate with `role` whose name isn't in `allowed`, e.g. a second `core` crate that would skip the service checks |
+| `checks::find_extra_modules(ws, role, allowed)`   | A `mod` in a `role` crate's root file not in `allowed`; inline and `#[path]` modules too, e.g. service code returning to the app crate |
 
 Checks fail closed: a file that doesn't parse is an error, and anything the
 check can't judge (a renamed re-export, an inline `pub mod`, a macro call at
