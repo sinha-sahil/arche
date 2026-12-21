@@ -2,7 +2,7 @@ use syn::Item;
 
 use crate::architecture::{ArchError, Finding, Role, Workspace, is_pub, list_use_paths, parse};
 
-fn list_exports(item: &Item) -> Vec<String> {
+pub(crate) fn list_exports(item: &Item) -> Vec<String> {
     match item {
         Item::Mod(m) if is_pub(&m.vis) && m.content.is_some() => {
             vec![format!("pub mod {} (inline)", m.ident)]

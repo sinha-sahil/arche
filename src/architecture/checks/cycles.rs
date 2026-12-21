@@ -115,7 +115,7 @@ pub(crate) fn list_cycle_edges(graph: &Graph) -> Vec<(String, String)> {
         .collect()
 }
 
-fn list_rust_files(path: &Path) -> Result<Vec<PathBuf>, ArchError> {
+pub(crate) fn list_rust_files(path: &Path) -> Result<Vec<PathBuf>, ArchError> {
     if path.is_file() {
         return Ok(vec![path.to_path_buf()]);
     }

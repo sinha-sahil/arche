@@ -1490,6 +1490,9 @@ role = "service" # or "core", "fakes", "app"
 | `checks::find_crates_without_workspace_lints(ws)` | A crate missing `[lints] workspace = true`, which silently switches off the workspace's lint settings |
 | `checks::find_extra_units(ws, role, allowed)`     | A crate with `role` whose name isn't in `allowed`, e.g. a second `core` crate that would skip the service checks |
 | `checks::find_extra_modules(ws, role, allowed)`   | A `mod` in a `role` crate's root file not in `allowed`; inline and `#[path]` modules too, e.g. service code returning to the app crate |
+| `checks::find_foreign_paths(ws, allowed)`         | A path into another service crate past its `allowed` module (`use`, inline path or macro), a glob of the crate root, or a crate alias; skips names the file binds itself |
+| `checks::find_foreign_handles(ws, suffix)`       | Another service crate's `<Crate><suffix>` handle named outside it, e.g. `Arc<shop::api::ShopService>` held instead of its trait |
+| `checks::find_api_extras(ws, suffix, sources)`    | A `pub` item in a service's `api.rs` besides one `<Crate><suffix>` trait, `build` and `pub use crate::<source>::…` re-exports, e.g. a helper re-exported from `helpers` |
 
 Checks fail closed: a file that doesn't parse is an error, and anything the
 check can't judge (a renamed re-export, an inline `pub mod`, a macro call at
