@@ -152,6 +152,15 @@ let message_id = ses.send_templated_email(
 ).await?;
 ```
 
+Subject, text, and HTML are sent as UTF-8. Reply-to addresses and a configuration set (for bounce, complaint, and delivery tracking) are optional, and apply to every email the client sends:
+
+```rust
+let ses = SESClient::new_with_region("ap-south-1")
+    .await
+    .with_reply_to("support@example.com")
+    .with_configuration_set("transactional"); // must already exist in SES
+```
+
 | Env Var      | Description                        |
 | ------------ | ---------------------------------- |
 | `AWS_REGION` | AWS region (default: `ap-south-1`) |
