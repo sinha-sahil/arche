@@ -8,6 +8,9 @@ pub use crate::aws::kms::{AwsConfig, AwsConfigBuilder};
 
 const DEFAULT_REGION: &str = "ap-south-1";
 
+/// SES assumes 7-bit ASCII when no charset is given.
+const CHARSET: &str = "UTF-8";
+
 pub async fn get_ses_client(config: impl Into<Option<AwsConfig>>) -> Client {
     let config = config.into().unwrap_or_default();
     let region_str = resolve_with_default(config.region, "AWS_REGION", DEFAULT_REGION.to_string());
@@ -22,11 +25,35 @@ pub async fn get_ses_client(config: impl Into<Option<AwsConfig>>) -> Client {
 
 pub struct SESClient {
     client: Client,
+    reply_to: Vec<String>,
+    configuration_set: Option<String>,
 }
 
 impl SESClient {
     pub fn new(client: Client) -> Self {
-        SESClient { client }
+        SESClient {
+            client,
+            reply_to: Vec::new(),
+            configuration_set: None,
+        }
+    }
+
+    /// Adds a reply-to address to every email sent by this client.
+    /// Call it more than once to add several addresses.
+    pub fn with_reply_to(mut self, address: impl Into<String>) -> Self {
+        self.reply_to.push(address.into());
+        self
+    }
+
+    /// Sends every email from this client through the given SES configuration set,
+    /// which must already exist in the client's region.
+    pub fn with_configuration_set(mut self, name: impl Into<String>) -> Self {
+        self.configuration_set = Some(name.into());
+        self
+    }
+
+    fn reply_to_addresses(&self) -> Option<Vec<String>> {
+        (!self.reply_to.is_empty()).then(|| self.reply_to.clone())
     }
 
     #[allow(dead_code)]
@@ -36,9 +63,7 @@ impl SESClient {
             .region(region)
             .load()
             .await;
-        let client = Client::new(&config);
-
-        SESClient { client }
+        Self::new(Client::new(&config))
     }
 
     pub async fn send_email(
@@ -51,6 +76,7 @@ impl SESClient {
     ) -> Result<String, AppError> {
         let text_content = aws_sdk_sesv2::types::Content::builder()
             .data(body_text)
+            .charset(CHARSET)
             .build()
             .map_err(|e| {
                 AppError::internal_error(format!("Failed to build text content: {:?}", e), None)
@@ -61,6 +87,7 @@ impl SESClient {
         if let Some(html) = body_html {
             let html_content = aws_sdk_sesv2::types::Content::builder()
                 .data(html)
+                .charset(CHARSET)
                 .build()
                 .map_err(|e| {
                     AppError::internal_error(
@@ -73,6 +100,7 @@ impl SESClient {
 
         let subject_content = aws_sdk_sesv2::types::Content::builder()
             .data(subject)
+            .charset(CHARSET)
             .build()
             .map_err(|e| {
                 AppError::internal_error(
@@ -98,6 +126,8 @@ impl SESClient {
             .client
             .send_email()
             .from_email_address(from_email)
+            .set_reply_to_addresses(self.reply_to_addresses())
+            .set_configuration_set_name(self.configuration_set.clone())
             .destination(destination)
             .content(email_content)
             .send()
@@ -122,6 +152,8 @@ impl SESClient {
             .client
             .send_email()
             .from_email_address(from_email)
+            .set_reply_to_addresses(self.reply_to_addresses())
+            .set_configuration_set_name(self.configuration_set.clone())
             .destination(
                 aws_sdk_sesv2::types::Destination::builder()
                     .to_addresses(to_email)
