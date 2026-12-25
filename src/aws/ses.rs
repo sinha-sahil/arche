@@ -8,7 +8,6 @@ pub use crate::aws::kms::{AwsConfig, AwsConfigBuilder};
 
 const DEFAULT_REGION: &str = "ap-south-1";
 
-/// SES assumes 7-bit ASCII when no charset is given.
 const CHARSET: &str = "UTF-8";
 
 pub async fn get_ses_client(config: impl Into<Option<AwsConfig>>) -> Client {
@@ -38,15 +37,11 @@ impl SESClient {
         }
     }
 
-    /// Adds a reply-to address to every email sent by this client.
-    /// Call it more than once to add several addresses.
     pub fn with_reply_to(mut self, address: impl Into<String>) -> Self {
         self.reply_to.push(address.into());
         self
     }
 
-    /// Sends every email from this client through the given SES configuration set,
-    /// which must already exist in the client's region.
     pub fn with_configuration_set(mut self, name: impl Into<String>) -> Self {
         self.configuration_set = Some(name.into());
         self
